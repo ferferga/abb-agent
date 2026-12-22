@@ -176,6 +176,75 @@ sudo install -Dm644 packaging/systemd/abb-agent.tmpfiles /usr/lib/tmpfiles.d/abb
 sudo install -Dm644 packaging/abb-agent.toml /etc/abb-agent.toml
 ```
 
+### Docker
+
+On other distributions the agent can run in a container instead: only Docker and its Compose plugin
+are installed on the host.
+
+```sh
+sudo apt install docker.io docker-cli docker-buildx docker-compose   # Debian 13
+sudo apt install docker.io docker-buildx docker-compose-v2           # Ubuntu 24.04
+```
+
+The image is built from the source tree: for a release, check out its tag and
+[verify it](#verifying-a-release). From the root of the repository:
+
+```sh
+sudo install -Dm644 packaging/abb-agent.toml /etc/abb-agent.toml
+sudo install -Dm644 packaging/systemd/abb-agent.tmpfiles /etc/tmpfiles.d/abb-agent.conf
+sudo systemd-tmpfiles --create abb-agent.conf
+cd packaging/docker
+sudo docker compose build
+sudo docker compose run --rm abb-agent abb-agent connect -a nas.example.lan -u backupuser
+```
+
+Then, before starting it:
+
+- In `/etc/abb-agent.toml`, name the disks by path (`/dev/disk/by-id/…`), or leave `disks` empty for
+  all internal ones: `"system"` does not work in a container.
+- List each ext2/3/4 filesystem mounted on the host, except `/`, in a `compose.override.yaml` next
+  to [`compose.yaml`](packaging/docker/compose.yaml), which has an example. Without that the
+  filesystem is left out and the backup is partial.
+- In the ABB console, set the task's source type to *Entire device*.
+
+Start it. The first backup begins right away:
+
+```sh
+sudo docker compose up -d
+sudo docker compose logs -f
+```
+
+After a change to the configuration run `docker compose restart`, after one to the compose files
+`docker compose up -d`. To update, check out the new tag and run `docker compose build --pull` and
+`docker compose up -d`. Any other command runs in a container of its own, e.g.
+`docker compose run --rm abb-agent abb-agent status`; `connect` and `trust` need `docker compose stop`
+first.
+
+The container is privileged: it is a way to install the agent, not to isolate it. The images are the
+same as on the host, but the agent sees its container's mounts, not the host's:
+
+- **Names.** The host's root filesystem appears in the console under another path, often
+  `/etc/hosts`, a file that Docker mounts from it.
+- **Source type.** *System volume* sends only the EFI/BIOS boot partitions.
+- **Bare-metal restore.** The versions are not marked as bootable, so Synology's recovery media
+  offers them only under *Manually restore specific volumes*. With `abb-restore`, use *Entire device*
+  or *Selected volumes*.
+- **Files from the ABB portal.** Use **Download**, not **Restore**: a restore onto the device fails,
+  or writes the files inside the container.
+- **`exclude_subvolumes`** should stay unset: `abb-agent-fixup` does not run on the host, so nothing
+  recreates those subvolumes after a restore, and the system may not boot.
+- **`freeze_mounted`** should stay `false` if the host's `/`, `/var` or `/tmp` is on an ext
+  filesystem: the agent may not recognise it, and would block the host for the whole upload.
+- **Hooks**, `only_if` and the console's scripts run in the container, with the programs of its
+  image. To run the host's, add `pid: host` to the service and call them through
+  `nsenter -t 1 -m`.
+- **Shutdown.** Docker may stop the container before a running backup has been cancelled; what it
+  leaves is cleaned up at the next start.
+
+Rootful Podman works with the same options given to `podman run` (rootless Podman cannot read the
+disks). To have the container back after a reboot, use `--restart=always` and enable
+`podman-restart.service`.
+
 ### Verifying a release
 
 Tags and release files are signed with the release key

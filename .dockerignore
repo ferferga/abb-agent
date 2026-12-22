@@ -1,0 +1,5 @@
+# Only what packaging/docker/Dockerfile copies is sent to Docker.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
