@@ -1,71 +1,40 @@
-# abb-agent in a container: see "Docker" in the README, also for what to do before the first `up`.
-#
-# Each ext2/3/4 filesystem mounted on the host needs a line, or it is left out and the backup is
-# partial (`/` needs none: the agent finds it through the files mounted below). Put them in a
-# compose.override.yaml next to this file, which Compose adds to it:
-#   services:
-#     abb-agent:
-#       volumes:
-#         - /mnt/data:/mnt/data:ro
-# Read-only is enough, also to freeze it. It stays mounted in the container: stop that before
-# unmounting the filesystem on the host, and restart it after mounting one.
-# Do not add btrfs filesystems: the agent mounts them itself, and a read-only one here makes the
-# backup fail.
+# abb-agent in a container: see "Docker" in the README.
 name: abb-agent
 
 services:
   abb-agent:
+    container_name: abb-agent
     image: abb-agent
     build:
       context: ../..
       dockerfile: packaging/docker/Dockerfile
-    # The agent reads the raw disks, mounts the top level of btrfs volumes, makes snapshots there
-    # and freezes ext filesystems.
+    # The agent reads the raw disks, mounts btrfs volumes, makes snapshots in them and freezes ext
+    # filesystems.
     privileged: true
     network_mode: host
-    # The machine's name in the ABB console is the host's, also after the host is renamed.
+    # The machine's name in the ABB console is the host's.
     uts: host
     # Reaps the processes that hooks leave behind.
     init: true
     restart: unless-stopped
-    # When stopped, the agent cancels a running backup, thaws the filesystems and deletes its
-    # snapshots; a hook may have to end first. The same 15 minutes as abb-agent.service.
+    # Time to cancel a running backup and clean up, as in abb-agent.service.
     stop_grace_period: 15m
-    # Set no memory limit. A backup killed for it can leave an ext filesystem frozen: the agent
-    # thaws it when it starts again, but Docker cannot start it if its own data is on that
-    # filesystem. Then run `fsfreeze -u <mount point>` on the host, or reboot.
     volumes:
-      # The disks, those plugged in later included.
       - /dev:/dev
-      # In the host's /run, so that they outlive the container but not a reboot: the marks of
-      # filesystems left frozen by a killed backup, and the lock that keeps two backups from
-      # running at once, in any container or on the host.
+      # In the host's /run: the marks of filesystems left frozen by a killed backup, and the lock
+      # that allows one backup at a time.
       - /run/abb-agent:/run/abb-agent
       - /run/lock:/run/lock
-      # The pairing with the NAS, and what the incremental backups are computed from. Do not lose
-      # it: `docker compose down -v` deletes it.
+      # The pairing, and what incremental backups are computed from: `down -v` deletes it.
       - state:/var/lib/abb-agent
-      # The configuration, and what the agent tells the NAS about this machine: distribution and
-      # time zone. (Written this way, a missing file is an error; otherwise Docker would create
-      # a folder with its name.)
-      - type: bind
-        source: /etc/abb-agent.toml
-        target: /etc/abb-agent.toml
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /etc/os-release
-        target: /etc/os-release
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /etc/localtime
-        target: /etc/localtime
-        read_only: true
-        bind:
-          create_host_path: false
+      # What the agent tells the NAS about this machine: distribution and time zone.
+      - /etc/os-release:/etc/os-release:ro
+      - /etc/localtime:/etc/localtime:ro
+      # Settings: copy ../abb-agent.toml to this folder, edit it and uncomment this line.
+      # - ./abb-agent.toml:/etc/abb-agent.toml:ro
+      # One line for each ext2/3/4 filesystem mounted on the host, except / (btrfs needs none).
+      # Without it the filesystem is left out and the backup is partial.
+      # - /mnt/data:/mnt/data:ro
 
 volumes:
   state:

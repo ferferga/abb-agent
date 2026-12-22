@@ -1,6 +1,4 @@
-# abb-agent in a container, built from the checked-out tree. From the root of the repository:
-#   docker build -t abb-agent -f packaging/docker/Dockerfile .
-# compose.yaml, next to this file, has what the container needs to run.
+# abb-agent in a container, built from the checked-out tree: see "Docker" in the README.
 
 FROM rust:1-slim-trixie AS build
 WORKDIR /src
@@ -17,5 +15,5 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends btrfs-progs \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/abb-agent /usr/bin/abb-agent
-# In the background, like abb-agent.service: Nice=10, IOSchedulingPriority=7.
-CMD ["nice", "-n", "10", "ionice", "-c", "2", "-n", "7", "abb-agent", "daemon"]
+COPY packaging/docker/start.sh /usr/local/bin/start
+CMD ["start"]
