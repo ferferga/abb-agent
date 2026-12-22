@@ -206,10 +206,12 @@ sudo docker compose up -d
 The agent works with the host's mounts, so the ABB console shows the same volumes as on the host. A
 compose file or an image of your own needs `/proc:/host/proc:ro` and `ABB_AGENT_CONTAINER=1` for
 that. Without them the root filesystem may be called `/etc/hosts`, *System volume* is incomplete, no
-version is bootable and ext filesystems mounted only on the host are left out. What differs from the
-host:
+version is bootable, ext filesystems mounted only on the host are left out and the ABB portal cannot
+restore files onto the host. What differs from the host:
 
-- **Files from the ABB portal.** Use **Download**: **Restore** onto the device is refused.
+- **Versions made without them** may call the root filesystem `/etc/hosts`. The ABB portal can
+  restore its files to another folder, not to their original place (with Docker's btrfs driver, only
+  download them). The error in the log says how to lift this once those versions are gone.
 - **`exclude_subvolumes`** is refused, and every backup fails until it is removed: nothing would
   recreate those subvolumes after a restore, and the system may not boot.
 - **Hooks**, `only_if` and the console's scripts run in the container. To run the host's programs,
