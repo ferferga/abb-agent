@@ -214,8 +214,9 @@ The images are the same as on the host, but the agent sees its container's mount
   *Entire device* or *Selected volumes*.
 - **Files from the ABB portal.** Use **Download**, not **Restore**: a restore onto the device fails,
   or writes the files inside the container.
-- **`exclude_subvolumes`** should stay unset: nothing recreates those subvolumes after a restore,
-  and the system may not boot.
+- **`exclude_subvolumes`** is refused, and every backup fails until it is removed: nothing would
+  recreate those subvolumes after a restore, and the system may not boot. The image sets
+  `ABB_AGENT_CONTAINER=1` for this; set it in an image of your own.
 - **`freeze_mounted`** should stay `false` if the host's `/`, `/var` or `/tmp` is on an ext
   filesystem: the agent may not recognise it, and would block the host for the whole upload.
 - **Hooks**, `only_if` and the console's scripts run in the container. To run the host's programs,

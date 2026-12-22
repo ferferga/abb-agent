@@ -4,6 +4,7 @@
 mod backup;
 mod checksums;
 mod config;
+mod container;
 mod control;
 mod disk;
 mod filerestore;
@@ -82,6 +83,9 @@ fn main() {
     match cmd {
         "config" => {
             println!("# {}", config::path());
+            if let Some(why) = container::refusal() {
+                println!("# NO BACKUP: {why}");
+            }
             print!("{}", toml::to_string_pretty(cfg).unwrap_or_else(|e| die(e)));
         }
         "connect" => {
@@ -411,7 +415,7 @@ fn status(watch: bool) {
     }
     let mut c = sess.connect().unwrap_or_else(|e| die(e));
     let tasks = sess.tasks(&mut c).unwrap_or_else(|e| die(e));
-    let sc = &config::get().schedule;
+    let sc = &scheduler::local_schedule();
     for t in &tasks {
         println!();
         let id = t.get("id").and_then(|v| v.as_int()).unwrap_or(0);
@@ -443,6 +447,9 @@ fn status(watch: bool) {
         local.push(if hooks::allowed() { "only_if holds now".into() } else { "only_if does not hold now".into() });
     }
     println!("{}", st.row("Local", &local.join(&sep)));
+    if let Some(why) = container::refusal() {
+        println!("{}", st.event(ui::Mark::Err, "No backup", &why));
+    }
     // The disks a backup would take, as the backup shows them.
     let cfg_disks = &config::get().disks;
     let names: Vec<String> = if cfg_disks.is_empty() {

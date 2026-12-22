@@ -16,4 +16,6 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/abb-agent /usr/bin/abb-agent
 COPY packaging/docker/start.sh /usr/local/bin/start
+# Tells the agent that it runs in a container.
+ENV ABB_AGENT_CONTAINER=1
 CMD ["start"]
