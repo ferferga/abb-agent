@@ -21,6 +21,9 @@ services:
     stop_grace_period: 15m
     volumes:
       - /dev:/dev
+      # The host's mounts: volumes get their names from them, and mounted ext filesystems are frozen
+      # through them. Read-only protects /proc itself, not the host's files.
+      - /proc:/host/proc:ro
       # In the host's /run: the marks of filesystems left frozen by a killed backup, and the lock
       # that allows one backup at a time.
       - /run/abb-agent:/run/abb-agent
@@ -32,9 +35,6 @@ services:
       - /etc/localtime:/etc/localtime:ro
       # Settings: copy ../abb-agent.toml to this folder, edit it and uncomment this line.
       # - ./abb-agent.toml:/etc/abb-agent.toml:ro
-      # One line for each ext2/3/4 filesystem mounted on the host, except / (btrfs needs none).
-      # Without it the filesystem is left out and the backup is partial.
-      # - /mnt/data:/mnt/data:ro
 
 volumes:
   state:

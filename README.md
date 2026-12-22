@@ -191,7 +191,7 @@ sudo docker exec -it abb-agent abb-agent connect -a nas.example.lan -u backupuse
 
 The first backup starts as soon as the machine is paired, and takes every internal disk. To choose
 the disks or change other settings, edit [`compose.yaml`](packaging/docker/compose.yaml) first: it
-says how. Every ext2/3/4 filesystem mounted on the host, except `/`, needs a line there too.
+says how.
 
 The other commands work the same way, e.g. `docker exec abb-agent abb-agent status`, and
 `docker logs abb-agent` shows the log. To update, check out the new version and run
@@ -203,22 +203,15 @@ sudo docker compose run --rm abb-agent abb-agent connect -a nas.example.lan -u b
 sudo docker compose up -d
 ```
 
-The images are the same as on the host, but the agent sees its container's mounts, not the host's:
+The agent works with the host's mounts, so the ABB console shows the same volumes as on the host. A
+compose file or an image of your own needs `/proc:/host/proc:ro` and `ABB_AGENT_CONTAINER=1` for
+that. Without them the root filesystem may be called `/etc/hosts`, *System volume* is incomplete, no
+version is bootable and ext filesystems mounted only on the host are left out. What differs from the
+host:
 
-- **Disks.** `disks = ["system"]` does not work: name them by path (`/dev/disk/by-id/…`).
-- **Names.** The host's root filesystem appears in the console under another path, often
-  `/etc/hosts`, a file that Docker mounts from it.
-- **Source type.** Use *Entire device*: *System volume* sends only the EFI/BIOS boot partitions.
-- **Bare-metal restore.** The versions are not marked as bootable, so Synology's recovery media
-  offers them only under *Manually restore specific volumes*. With `abb-restore`, use
-  *Entire device* or *Selected volumes*.
-- **Files from the ABB portal.** Use **Download**, not **Restore**: a restore onto the device fails,
-  or writes the files inside the container.
+- **Files from the ABB portal.** Use **Download**: **Restore** onto the device is refused.
 - **`exclude_subvolumes`** is refused, and every backup fails until it is removed: nothing would
-  recreate those subvolumes after a restore, and the system may not boot. The image sets
-  `ABB_AGENT_CONTAINER=1` for this; set it in an image of your own.
-- **`freeze_mounted`** should stay `false` if the host's `/`, `/var` or `/tmp` is on an ext
-  filesystem: the agent may not recognise it, and would block the host for the whole upload.
+  recreate those subvolumes after a restore, and the system may not boot.
 - **Hooks**, `only_if` and the console's scripts run in the container. To run the host's programs,
   add `pid: host` to `compose.yaml` and call them through `nsenter -t 1 -m`.
 
