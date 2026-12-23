@@ -24,9 +24,11 @@ services:
       # The host's mounts: volumes get their names from them, and mounted ext filesystems are frozen
       # through them. Read-only protects /proc itself, not the host's files.
       - /proc:/host/proc:ro
-      # In the host's /run: the marks of filesystems left frozen by a killed backup, and the lock
-      # that allows one backup at a time.
+      # The marks of filesystems left frozen by a killed backup: a new container thaws them.
       - /run/abb-agent:/run/abb-agent
+      # The lock that allows one backup at a time. Without this line a second agent, in another
+      # container or on the host, would thaw the filesystems and delete the snapshots of a backup
+      # that is running. Also the locks of other backup jobs (schedule.wait_locks).
       - /run/lock:/run/lock
       # The pairing, and what incremental backups are computed from: `down -v` deletes it.
       - state:/var/lib/abb-agent

@@ -190,8 +190,13 @@ sudo docker exec -it abb-agent abb-agent connect -a nas.example.lan -u backupuse
 ```
 
 The first backup starts as soon as the machine is paired, and takes every internal disk. To choose
-the disks or change other settings, edit [`compose.yaml`](packaging/docker/compose.yaml) first: it
-says how.
+the disks or change any other setting, do this in `packaging/docker` before `docker compose up`:
+
+1. Copy the configuration there: `cp ../abb-agent.toml .`
+2. Edit the copy. Its comments explain every setting.
+3. In [`compose.yaml`](packaging/docker/compose.yaml), uncomment the line with `./abb-agent.toml`.
+
+After a later change to the copy, run `sudo docker compose restart`.
 
 The other commands work the same way, e.g. `docker exec abb-agent abb-agent status`, and
 `docker logs abb-agent` shows the log. To update, check out the new version and run
@@ -209,13 +214,20 @@ that. Without them the root filesystem may be called `/etc/hosts`, *System volum
 version is bootable, ext filesystems mounted only on the host are left out and the ABB portal cannot
 restore files onto the host. What differs from the host:
 
-- **Versions made without them** may call the root filesystem `/etc/hosts`. The ABB portal can
-  restore its files to another folder, not to their original place (with Docker's btrfs driver, only
-  download them). The error in the log says how to lift this once those versions are gone.
-- **`exclude_subvolumes`** is refused, and every backup fails until it is removed: nothing would
-  recreate those subvolumes after a restore, and the system may not boot.
-- **Hooks**, `only_if` and the console's scripts run in the container. To run the host's programs,
-  add `pid: host` to `compose.yaml` and call them through `nsenter -t 1 -m`.
+- **`exclude_subvolumes`** is refused, and every backup fails until it is removed. Excluded
+  subvolumes do not exist after a restore, and a system that mounts one of them at boot (from
+  `/etc/fstab`, for example) may not start. On a host `abb-agent-fixup.service` prevents that: it
+  recreates them, empty, early at boot. With the container nothing is installed on the host, so
+  nothing would recreate them.
+- **Hooks**, `only_if` and the console's scripts run in the container, with the programs of its
+  image. To run the host's, add `pid: host` to the service in `compose.yaml` and call them through
+  `nsenter`. For example, to make a snapper snapshot of the host before each backup (`-c root` is
+  snapper's configuration for `/`):
+
+  ```toml
+  [hooks]
+  on_start = "nsenter -t 1 -m -u -i -n -p -- snapper -c root create -c number -d 'ABB backup' -u abb=yes"
+  ```
 
 ### Verifying a release
 
