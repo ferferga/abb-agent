@@ -1,8 +1,24 @@
+# Empty: builds this checkout. An https URL: builds REF from that Git repository (compose.yaml).
+ARG REPO=
+
 # Alpine makes the binary static: it runs on the host's side, without this image's libraries.
-FROM rust:1-alpine AS build
+FROM rust:1-alpine AS toolchain
 WORKDIR /src
+
+FROM toolchain AS source
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
+
+FROM toolchain AS source-git
+RUN apk add --no-cache git
+ARG REPO
+ARG REF=latest
+# Changes when a branch or tag of REPO moves, so that the clone is not taken from the cache.
+ADD ${REPO}/info/refs?service=git-upload-pack /tmp/refs
+RUN if [ "$REF" = latest ]; then git clone -q --depth 1 "$REPO" .; \
+    else git clone -q --depth 1 --branch "$REF" "$REPO" .; fi
+
+FROM source${REPO:+-git} AS build
 RUN cargo build --release --locked -p abb-agent
 
 FROM alpine

@@ -219,6 +219,11 @@ installing it on the host. It works in the host's mount namespace, so settings, 
 as described here. Run the agent's commands with `docker exec abb-agent` before them, and use
 `docker` instead of `systemctl` and `journalctl`.
 
+It builds the agent from this checkout. To build a release instead, set `REPO` in `compose.yaml` to
+`https://github.com/rylos/abb-agent.git` and `REF` to its tag, v0.2.26 or later. `REF` can also be a
+branch, or `latest` for the default branch. `docker compose build` clones the repository again only
+when one of its branches or tags has moved.
+
 `abb-agent-fixup` is not there: if `/etc/fstab` mounts a subvolume that you exclude, add `nofail` to
 its line, or a restored system stops at boot. Once it is up, run
 `docker exec abb-agent abb-agent restore-fixup` and mount the subvolume.

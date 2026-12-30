@@ -12,6 +12,12 @@ services:
     build:
       context: ../..
       dockerfile: packaging/docker/Dockerfile
+      args:
+        # Empty: this checkout. To build from a repository instead, its https URL (such as
+        # https://github.com/rylos/abb-agent.git), and in REF a tag (v0.2.26 or later), a branch,
+        # or latest for its default branch.
+        REPO: ""
+        REF: latest
     privileged: true
     pid: host
     cgroup: host # or /sys/fs/cgroup differs in the mount table
